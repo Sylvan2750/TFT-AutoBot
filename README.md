@@ -3,7 +3,6 @@
 <!-- PROJECT SHIELDS -->
 
 ## 目录
-- [TFT-AutoBot](#tft-autobot)
   - [项目简介](#项目简介)
   - [功能特性](#功能特性)
   - [使用教程](#使用教程)
@@ -15,14 +14,13 @@
 TFT-AutoBot 是一款基于 Python 开发的云顶之弈自动投降工具。它可以帮助你在云顶之弈中自动发起投降并重新寻找对局，实现全自动刷局，支持自定义局数。
 
 <p align="center">
-  <img src="assets/autobot.png" alt="软件截图" width="80%">
+  <img src="assets/autobot.png" alt="软件截图" >
 </p>
 
 ## ⚠️ 注意事项
-- **必须以管理员身份运行**，否则无法正常控制游戏
-- **必须设置系统分辨率为 100%，客户端窗口尺寸为 1280 * 720**，否则软件无法正确识别棋子
-- 仅支持 **Windows**
-- 暂不支持外服。
+- 必须以管理员身份运行，否则无法正常控制游戏
+- 必须设置系统分辨率为 100%，客户端窗口尺寸为 1280 * 720，否则软件无法正确识别棋子
+- 目前仅支持 **Windows**系统运行
 
 ## 功能特性
 - 🎮 **自动接受对局**
@@ -33,11 +31,11 @@ TFT-AutoBot 是一款基于 Python 开发的云顶之弈自动投降工具。它
 
 ## 使用教程
 ### 1. 下载并安装
-从 [Release](https://github.com/WJZ-P/TFT-AutoBot/releases) 页面下载最新版本：
+从 [Release](https://github.com/Sylvan2750/TFT-AutoBot/releases) 页面下载最新版本：
 - **便携版** (.zip) ，解压即用，无需安装
 
 ### 2. 启动软件
-> ⚠️ **重要**：本软件需要**以管理员身份运行**才能正常工作！目前只支持 Windows 系统运行。
+> ⚠️ **重要**：本软件需要**以管理员身份运行**才能正常工作！
 
 
 ### 3. 连接游戏客户端
@@ -50,7 +48,7 @@ TFT-AutoBot 是一款基于 Python 开发的云顶之弈自动投降工具。它
 3. 程序会自动开始匹配并进行对局
 
 ## 获取更新
-#### [前往 Release 页面](https://github.com/WJZ-P/TFT-AutoBot/releases)
+#### [前往 Release 页面](https://github.com/Sylvan2750/TFT-AutoBot/releases)
 
 ## 版权说明
 - ✅ 可以下载、使用、分享（需注明出处）
