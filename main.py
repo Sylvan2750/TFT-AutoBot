@@ -13,14 +13,16 @@ from threading import Thread, Lock
 from datetime import datetime
 from PIL import Image
 
+pyautogui.FAILSAFE = False
+
 # 基础配置
 MATCH_THRESHOLD = 0.85
 GAME_MONITOR = {"top": 106, "left": 325, "width": 1263, "height": 782}
 STOP_KEY = "f8"
-ACCEPT_MAX_WAIT = 300
+ACCEPT_MAX_WAIT = 600
 BATTLE_WAIT_MINUTE = 10
-ENTER_GAME_WAIT_MAX = 300
-MAX_ACCEPT_RETRY = 8
+ENTER_GAME_WAIT_MAX = 600
+MAX_ACCEPT_RETRY = 10
 
 # 区分打包后 / 源码运行的资源根目录
 if getattr(sys, 'frozen', False):
@@ -58,7 +60,7 @@ status_var = None
 end_limit_var = None
 log_text = None
 tip = None
-
+status_label = None
 
 # 日志输出，同时打印控制台 + 写入tk日志框
 def log(msg):
@@ -77,11 +79,10 @@ def log(msg):
 
     root.after(0, append_log)
 
-
 # 清空日志框
 def clear_log():
-    log_text.delete("1.0", tk.END)
-
+    if log_text is not None:
+        log_text.delete("1.0", tk.END)
 
 # 查找模板，返回全部匹配坐标
 def find_all_template(template_path: Path, monitor):
@@ -109,7 +110,6 @@ def find_all_template(template_path: Path, monitor):
         result.append((cx, cy))
     return result
 
-
 # 查找模板，只返回第一个匹配结果
 def find_template(template_path: Path, monitor):
     all_pos = find_all_template(template_path, monitor)
@@ -117,7 +117,6 @@ def find_template(template_path: Path, monitor):
         return all_pos[0], "识别成功"
     else:
         return None, "画面未找到目标"
-
 
 # 左键点击封装
 def left_click_point(pos):
@@ -131,7 +130,6 @@ def left_click_point(pos):
     pyautogui.mouseUp(button="left")
     time.sleep(random.uniform(0.4, 0.9))
 
-
 # 右键拾取战利品封装
 def right_click_loot(pos):
     if pos is None:
@@ -143,7 +141,6 @@ def right_click_loot(pos):
     time.sleep(random.uniform(0.05, 0.15))
     pyautogui.mouseUp(button="right")
 
-
 # 随机移动鼠标，防止遮挡识别
 def move_mouse_away():
     x = random.randint(GAME_MONITOR["left"] + 20, GAME_MONITOR["left"] + GAME_MONITOR["width"] - 20)
@@ -151,28 +148,25 @@ def move_mouse_away():
     pyautogui.moveTo(x, y, duration=random.uniform(0.2, 0.4))
     log(f"🐭 鼠标挪开，避免遮挡：{x}, {y}")
 
-
 # 线程安全读取运行标记
 def check_running():
     with lock:
         return running
-
 
 # 更新局数计数并同步界面
 def set_count(val):
     global game_count
     with lock:
         game_count = val
-        if label_var:
+        if label_var is not None and root is not None:
             root.after(0, lambda: label_var.set(f"当前运行第几局：{game_count}"))
-
 
 # 更新界面状态文字和颜色
 def set_status(text, color="#dddddd"):
-    if status_var:
+    if status_var is not None and root is not None:
         root.after(0, lambda: status_var.set(text))
+    if status_label is not None:
         status_label.config(fg=color)
-
 
 # 判断画面是否还存在大厅/匹配相关元素
 def any_lobby_element_exists():
@@ -184,7 +178,6 @@ def any_lobby_element_exists():
     pos_find, _ = find_template(TPL_FIND_PATH, GAME_MONITOR)
     return any([pos_mode, pos_accept, pos_s22, pos_s23, pos_flag, pos_find])
 
-
 # 设置结束局数，校验输入范围
 def set_end_limit(text):
     global end_limit
@@ -193,13 +186,13 @@ def set_end_limit(text):
         if 1 <= n <= 100:
             with lock:
                 end_limit = n
-            end_limit_var.set(f"设置结束局数：{n}")
+            if end_limit_var is not None:
+                end_limit_var.set(f"设置结束局数：{n}")
             log(f"✅ 已设置结束局数：{n}")
         else:
             log("❌ 范围必须是 1～100")
     except ValueError:
         log("❌ 只能输入整数")
-
 
 # 主脚本循环
 def bot_loop():
@@ -215,11 +208,11 @@ def bot_loop():
             # 寻找对局按钮
             pos_find, msg_find = find_template(TPL_FIND_PATH, GAME_MONITOR)
             log(f"【寻找对局】{msg_find}")
+            time.sleep(1)
             if pos_find is not None:
                 log(f"✅ 找到寻找对局按钮，点击 {pos_find}")
-                time.sleep(2)
                 left_click_point(pos_find)
-                time.sleep(3)
+                time.sleep(2)
                 accept_ok = False
                 start_search = time.time()
                 accept_retry_count = 0
@@ -237,10 +230,10 @@ def bot_loop():
                     pos_accept_btn, _ = find_template(TPL_ACCEPT_PATH, GAME_MONITOR)
                     if pos_accept_btn is not None and accept_retry_count < MAX_ACCEPT_RETRY:
                         accept_retry_count += 1
-                        log(f"🔔 识别到 2.png 接受按钮，第 {accept_retry_count}/{MAX_ACCEPT_RETRY} 次点击")
+                        log(f"🔔 识别到 2.png 接受按钮，第 {accept_retry_count}次点击")
                         left_click_point(pos_accept_btn)
                         move_mouse_away()
-                        time.sleep(2.0)
+                        time.sleep(3.0)
                         continue
                     state_no_accept, _ = find_template(TPL_STATE_SEARCHING_NO_ACCEPT, GAME_MONITOR)
                     state_has_accept, _ = find_template(TPL_STATE_SEARCHING_HAS_ACCEPT, GAME_MONITOR)
@@ -249,7 +242,7 @@ def bot_loop():
                     # 不同匹配状态分支处理
                     if state_no_accept is not None:
                         log("🔄 识别到 2-2.png：正在寻找对局，接受按钮未弹出，继续等待")
-                        time.sleep(2)
+                        time.sleep(5)
                         continue
                     if state_has_accept is not None:
                         log("🔔 识别到 2-3.png：标记显示应有接受按钮，继续扫描")
@@ -262,7 +255,7 @@ def bot_loop():
                     if pos_mode_btn is not None:
                         log("🔄 识别到 1-2.png 模式选择按钮，点击")
                         left_click_point(pos_mode_btn)
-                        time.sleep(2)
+                        time.sleep(5)
                         continue
                     # 接受按钮重试耗尽
                     if accept_retry_count >= MAX_ACCEPT_RETRY:
@@ -273,7 +266,8 @@ def bot_loop():
                     if pos_f is not None:
                         log("🔄 找到寻找对局按钮，重新发起匹配")
                         left_click_point(pos_f)
-                    time.sleep(2)
+                        time.sleep(3)
+                    time.sleep(1)
                 # 匹配接受失败，回到外层循环重新开始
                 if not accept_ok:
                     log("⚠️ 接受对局流程超时 / 重试耗尽，回到大厅重试")
@@ -286,8 +280,8 @@ def bot_loop():
                     if keyboard.is_pressed(STOP_KEY):
                         log("\n检测到停止热键")
                         return
-                    pos_playerlist, _ = find_template(TPL_PLAYER_LIST, GAME_MONITOR)
-                    if pos_playerlist is not None:
+                    pos_player_list, _ = find_template(TPL_PLAYER_LIST, GAME_MONITOR)
+                    if pos_player_list is not None:
                         enter_success = True
                         break
                     time.sleep(1.2)
@@ -311,17 +305,16 @@ def bot_loop():
                     remain = int(surrender_time - now)
                     m = remain // 60
                     s = remain % 60
-                    # 每2分钟打印一次倒计时：距离上次打印 >=120秒
-                    if now - last_print >= 120:
+                    # 每1分钟打印一次倒计时：距离上次打印 >=60秒
+                    if now - last_print >= 60:
                         log(f"【对局计时】距离投降还有 {m}分{s}秒")
                         last_print = now
                     now = time.time()
                     elapsed = now - in_game_start
-                    # 战利品检测区间：35s ~ 240s
+                    # 战利品检测区间：35s ~ 210s
                     if 35 <= elapsed < 210:
-                        if now - last_loot_scan >= 15:
+                        if now - last_loot_scan >= 10:
                             last_loot_scan = now
-                            # log("🔍 开始检测战利品 3-4.png、3-5.png、3-6.png")
                             loot_pos1 = find_all_template(TPL_LOOT1, GAME_MONITOR)
                             loot_pos2 = find_all_template(TPL_LOOT2, GAME_MONITOR)
                             loot_pos3 = find_all_template(TPL_LOOT3, GAME_MONITOR)
@@ -337,9 +330,6 @@ def bot_loop():
                                     right_click_loot(pos)
                                     if idx + 1 < len(all_loot):
                                         time.sleep(3)
-                            else:
-                                # log("本次未检测到战利品")
-                                pass
                     time.sleep(1)
                 # 到达时间，开始投降流程：点击设置 → 发起投降
                 log("⏰ 到达时间，开始投降流程：点击设置 → 发起投降")
@@ -358,11 +348,10 @@ def bot_loop():
                     log(f"【投降流程-找发起投降按钮】{msg} 坐标：{pos_sur_btn}")
                     time.sleep(0.8)
                     if pos_sur_btn:
-                        time.sleep(2.0)
+                        time.sleep(1.0)
                         left_click_point(pos_sur_btn)
                         break
                     time.sleep(0.8)
-
                 # ==========【改造后的等待投降确认按钮逻辑】==========
                 log("【等待投降确认按钮】")
                 wait_confirm_start = time.time()
@@ -377,9 +366,8 @@ def bot_loop():
                         time.sleep(2)
                         confirm_ok = True
                         break
-
                     elapsed_wait = time.time() - wait_confirm_start
-                    # 超过6秒没找到确认弹窗，检测发起投降按钮
+                    # 超过8秒没找到确认弹窗，检测发起投降按钮
                     if elapsed_wait >= 8:
                         log("⚠️ 等待投降确认超过8秒，检测发起投降按钮")
                         pos_sur_btn_recheck, _ = find_template(TPL_SURRENDER_BTN, GAME_MONITOR)
@@ -389,15 +377,14 @@ def bot_loop():
                             left_click_point(pos_sur_btn_recheck)
                             # 重置计时，重新等待确认弹窗
                             wait_confirm_start = time.time()
-
                     time.sleep(1.2)
                 if not confirm_ok:
                     log("⚠️ 退出投降确认等待循环")
                 # =================================================
-
                 # ==========【修复后的等待结算返回逻辑】==========
                 log("【等待结算返回按钮】")
-                wait_return_start = time.time()  # 记录进入该块的时间，用于判断6s超时
+                time.sleep(2)
+                wait_return_start = time.time()
                 while check_running():
                     pos_return, msg_return = find_template(TPL_RETURN_LOBBY, GAME_MONITOR)
                     log(f"【结算返回】{msg_return}")
@@ -407,9 +394,8 @@ def bot_loop():
                         left_click_point(pos_return)
                         log("✅ 回到大厅")
                         break
-
                     elapsed_wait = time.time() - wait_return_start
-                    # 等待超过6秒，同时检测投降确认弹窗（防止上一步点击确认投降失败）
+                    # 等待超过8秒，同时检测投降确认弹窗
                     if elapsed_wait >= 8:
                         log("⚠️ 等待返回超过8秒，额外检测投降确认按钮")
                         pos_sure_recheck, _ = find_template(TPL_SURRENDER_CONFIRM, GAME_MONITOR)
@@ -417,10 +403,8 @@ def bot_loop():
                             log(f"🔔 重新识别到投降确认弹窗，再次点击 {pos_sure_recheck}")
                             time.sleep(random.uniform(2.0, 3.0))
                             left_click_point(pos_sure_recheck)
-
-                    time.sleep(1.2)
+                    time.sleep(3)
                 # =================================================
-
                 # 判断是否达到设定结束局数，停止脚本
                 with lock:
                     if end_limit is not None and game_count >= end_limit:
@@ -439,7 +423,6 @@ def bot_loop():
             running = False
         set_status("已停止", "#ff7777")
 
-
 # 启动脚本，新开线程运行主循环
 def start_bot():
     global running
@@ -449,7 +432,6 @@ def start_bot():
         running = True
     Thread(target=bot_loop, daemon=True).start()
 
-
 # 停止脚本标记
 def stop_bot():
     global running
@@ -457,23 +439,25 @@ def stop_bot():
         running = False
     log("📌 点击结束按钮，脚本停止")
 
-
 # 悬浮提示：显示说明文本
 def show_tip(event):
-    tip.geometry(f"+{root.winfo_x() + event.x_root - root.winfo_x()}+{root.winfo_y() + event.y_root - root.winfo_y() + 25}")
+    if root is None or tip is None:
+        return
+    x = root.winfo_x() + event.x_root - root.winfo_x()
+    y = root.winfo_y() + event.y_root - root.winfo_y() + 25
+    tip.geometry(f"+{x}+{y}")
     tip.deiconify()
-
 
 # 悬浮提示：隐藏说明文本
 def hide_tip(event):
-    tip.withdraw()
-
+    if tip is not None:
+        tip.withdraw()
 
 # 构建tk界面
 def main():
     global root, label_var, status_var, status_label, end_limit_var, log_text, tip
     root = tk.Tk()
-    root.title("云顶自动投降器")
+    root.title("TFT-AutoBot")
     root.geometry("320x520")
     root.configure(bg="#1e1e1e")
     label_var = tk.StringVar(value="当前运行第几局：0")
@@ -523,7 +507,6 @@ def main():
     log_text = scrolledtext.ScrolledText(root, wrap=tk.WORD, height=16, bg="#111111", fg="#dddddd", font=("Consolas", 9))
     log_text.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 12))
     root.mainloop()
-
 
 if __name__ == "__main__":
     main()
